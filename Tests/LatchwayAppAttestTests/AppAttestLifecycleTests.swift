@@ -214,11 +214,14 @@ final class AppAttestLifecycleTests: XCTestCase {
         XCTAssertEqual(counts.assertion, 2)
     }
 
-    func testUnclassifiedFailureReplacesKeyOnce() async throws {
-        for accepted in [true, false] {
+    func testAmbiguousFailureReplacesKeyOnce() async throws {
+        let cases: [(AppAttestOperationError, accepted: Bool)] = [
+            (.failure, true), (.failure, false), (.invalidInput, true),
+        ]
+        for (failure, accepted) in cases {
             let service = FakeService(
-                attestationFailures: accepted ? [] : [.failure],
-                assertionFailures: accepted ? [.failure] : []
+                attestationFailures: accepted ? [] : [failure],
+                assertionFailures: accepted ? [failure] : []
             )
             let store = MemoryStateStore(initial: .init(keyID: "dead", acceptedByLatchway: accepted))
             let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
@@ -279,29 +282,6 @@ final class AppAttestLifecycleTests: XCTestCase {
         XCTAssertEqual(counts.assertion, 0)
         let status = await reloadedProvider.status()
         XCTAssertEqual(status.lastOperation, "attestation")
-    }
-
-    func testAcceptedAssertionInvalidInputDoesNotRotateKey() async throws {
-        let service = FakeService(assertionFailures: [.invalidInput])
-        let original = LatchwayAppAttestProvider.State(
-            keyID: "accepted",
-            acceptedByLatchway: true
-        )
-        let store = MemoryStateStore(initial: original)
-        let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
-
-        await assertStableError(.attestationUnavailable) {
-            _ = try await provider.evidence(for: self.fixtureChallenge())
-        }
-
-        let persisted = try await store.load()
-        XCTAssertEqual(persisted, original)
-        let counts = await service.counts()
-        XCTAssertEqual(counts.generateKey, 0)
-        XCTAssertEqual(counts.attestation, 0)
-        XCTAssertEqual(counts.assertion, 1)
-        let status = await provider.status()
-        XCTAssertEqual(status.lastOperation, "assertion_invalid_input")
     }
 
     func testRepeatedUnacceptedInvalidInputStopsAfterOneRotation() async {

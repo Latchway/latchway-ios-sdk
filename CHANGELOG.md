@@ -10,8 +10,9 @@ Versioning once package publication begins.
 ### Fixed
 
 - Replace an App Attest key once after an unclassified DeviceCheck error such as
-  `unknownSystemFailure`. Previously only `invalidKey` replaced an accepted key, so
-  this error could leave the installation permanently unable to establish a session.
+  `unknownSystemFailure`, and an accepted key also after `invalidInput`. Previously
+  only `invalidKey` replaced an accepted key, so these errors could leave the
+  installation permanently unable to establish a session.
 
 ## [2.0.1] — 2026-09-10
 

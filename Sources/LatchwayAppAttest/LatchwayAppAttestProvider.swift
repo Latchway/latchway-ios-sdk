@@ -104,7 +104,7 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
                 expectedEpoch: operationEpoch
             )
         } catch let error as AppAttestOperationError where
-            error == .invalidKey || error == .failure || (error == .invalidInput && !current.acceptedByLatchway)
+            error == .invalidKey || error == .failure || error == .invalidInput
         {
             // Apple permits retrying `serverUnavailable` with the same key, but
             // directs clients to discard a key after any other attestation
@@ -112,8 +112,8 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
             // locally and then rejected or lost before Latchway accepts it. A
             // later attempt to attest that still-unaccepted key reports
             // `invalidInput`; rotate it once instead of permanently stranding
-            // the installation. Never apply this classification to assertions
-            // from an accepted key.
+            // the installation. An accepted key that can no longer sign may also
+            // report `invalidInput` or an unclassified failure.
             let recovered = try await recoverState(
                 invalidState: current,
                 expectedEpoch: operationEpoch

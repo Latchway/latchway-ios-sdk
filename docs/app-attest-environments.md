@@ -31,7 +31,8 @@ Apple development attestation is not a Google Play simulated `debug` verdict.
 ## Switching build channels
 
 Apple sandbox and production keys cannot be interchanged. If Apple rejects a
-previously accepted key with `invalidKey` after a build replacement, the native
+previously accepted key with `invalidKey`, `invalidInput` or an unclassified
+error such as `unknownSystemFailure`, for example after a build replacement, the native
 provider rotates it once, submits a new attestation, and marks the replacement
 accepted only after a successful gateway exchange. A second failure stops the
 operation. Native and RN use this same provider and account state; neither layer
@@ -41,7 +42,7 @@ A gateway policy rejection does not itself rotate an accepted key. Fix the
 gateway's environment/distribution policy or build signing rather than clearing
 Keychain or repeatedly reinstalling. A produced but never accepted attestation
 may later receive Apple's `invalidInput`; existing bounded recovery handles
-that separate case. Transient Apple availability errors do not cause rotation.
+that separate case. Apple's `serverUnavailable` does not cause rotation.
 
 ## Verification checklist
 
