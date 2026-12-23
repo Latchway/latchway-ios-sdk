@@ -9,12 +9,9 @@ Versioning once package publication begins.
 
 ### Fixed
 
-- Replace an accepted App Attest key when its assertion fails with
-  `invalidInput` or an unclassified DeviceCheck error, and an unaccepted key when
-  its attestation fails with an unclassified error. Previously such a failure
-  could leave the installation permanently unable to establish a session.
-  `serverUnavailable` still keeps the key.
-- Keep the previous App Attest key until its replacement has been generated.
+- Replace an App Attest key once after an unclassified DeviceCheck error such as
+  `unknownSystemFailure`. Previously only `invalidKey` replaced an accepted key, so
+  this error could leave the installation permanently unable to establish a session.
 
 ## [2.0.1] — 2026-09-10
 
