@@ -78,8 +78,8 @@ App Attest has a separate key identity and lifecycle. The server constructs the
 canonical RFC 8785 binding and supplies its 32-byte SHA-256 as
 `client_data_hash`; the SDK validates its exact size and gives those bytes
 directly to App Attest. Registration state changes to assertions only after a
-successful session exchange. Recovery from an invalid key, or from an accepted
-key whose assertion fails twice, performs at most one key rotation per operation.
+successful session exchange. Recovery from a key that DeviceCheck can no longer
+use performs at most one key rotation per operation.
 
 Installation keys, refresh sessions and accepted App Attest state are scoped
 to the configured app and account. Equivalent native/RN configuration joins

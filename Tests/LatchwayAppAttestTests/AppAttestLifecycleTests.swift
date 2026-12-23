@@ -244,9 +244,9 @@ final class AppAttestLifecycleTests: XCTestCase {
         XCTAssertEqual(status.lastOperation, "attestation")
     }
 
-    func testAcceptedKeyIsReplacedAfterTheSameAssertionFailsTwice() async throws {
+    func testAcceptedKeyIsReplacedAfterAmbiguousAssertionFailure() async throws {
         for failure in [AppAttestOperationError.failure, .invalidInput] {
-            let service = FakeService(assertionFailures: [failure, failure])
+            let service = FakeService(assertionFailures: [failure])
             let store = MemoryStateStore(initial: .init(keyID: "dead", acceptedByLatchway: true))
             let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
 
@@ -262,25 +262,6 @@ final class AppAttestLifecycleTests: XCTestCase {
             let counts = await service.counts()
             XCTAssertEqual(counts.generateKey, 1)
             XCTAssertEqual(counts.attestation, 1)
-            XCTAssertEqual(counts.assertion, 3)
-        }
-    }
-
-    func testPassingAssertionFailureKeepsAcceptedKey() async throws {
-        for failure in [AppAttestOperationError.failure, .invalidInput] {
-            let service = FakeService(assertionFailures: [failure])
-            let original = LatchwayAppAttestProvider.State(keyID: "accepted", acceptedByLatchway: true)
-            let store = MemoryStateStore(initial: original)
-            let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
-
-            let evidence = try await provider.evidence(for: fixtureChallenge())
-
-            XCTAssertEqual(evidence.evidence["key_id"], .string("accepted"))
-            XCTAssertNotNil(evidence.evidence["assertion_object"])
-            let persisted = try await store.load()
-            XCTAssertEqual(persisted, original)
-            let counts = await service.counts()
-            XCTAssertEqual(counts.generateKey, 0)
             XCTAssertEqual(counts.assertion, 2)
         }
     }
@@ -288,7 +269,7 @@ final class AppAttestLifecycleTests: XCTestCase {
     func testReplacementOfAcceptedKeyIsBoundedToOneRotation() async throws {
         let service = FakeService(
             attestationFailures: [.failure],
-            assertionFailures: [.failure, .failure]
+            assertionFailures: [.failure]
         )
         let store = MemoryStateStore(initial: .init(keyID: "dead", acceptedByLatchway: true))
         let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
@@ -300,7 +281,7 @@ final class AppAttestLifecycleTests: XCTestCase {
         let counts = await service.counts()
         XCTAssertEqual(counts.generateKey, 1)
         XCTAssertEqual(counts.attestation, 1)
-        XCTAssertEqual(counts.assertion, 2)
+        XCTAssertEqual(counts.assertion, 1)
     }
 
     func testUnacceptedKeyIsReplacedAfterUnclassifiedAttestationFailure() async throws {
@@ -319,7 +300,7 @@ final class AppAttestLifecycleTests: XCTestCase {
     func testAcceptedKeySurvivesWhenItsReplacementCannotBeGenerated() async throws {
         let service = FakeService(
             generateKeyFailures: [.failure],
-            assertionFailures: [.failure, .failure]
+            assertionFailures: [.failure]
         )
         let original = LatchwayAppAttestProvider.State(keyID: "accepted", acceptedByLatchway: true)
         let store = MemoryStateStore(initial: original)
@@ -336,22 +317,6 @@ final class AppAttestLifecycleTests: XCTestCase {
         XCTAssertNotNil(evidence.evidence["assertion_object"])
     }
 
-    func testAcceptedKeySurvivesWhenTheRetryFindsAppleUnavailable() async throws {
-        let service = FakeService(assertionFailures: [.failure, .serverUnavailable])
-        let original = LatchwayAppAttestProvider.State(keyID: "accepted", acceptedByLatchway: true)
-        let store = MemoryStateStore(initial: original)
-        let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
-
-        await assertStableError(.attestationUnavailable) {
-            _ = try await provider.evidence(for: self.fixtureChallenge())
-        }
-
-        let persisted = try await store.load()
-        XCTAssertEqual(persisted, original)
-        let counts = await service.counts()
-        XCTAssertEqual(counts.generateKey, 0)
-    }
-
     func testConcurrentUnclassifiedFailuresShareOneReplacement() async throws {
         let service = SuspendedInvalidAssertionService(failure: .failure)
         let store = MemoryStateStore(initial: .init(keyID: "dead", acceptedByLatchway: true))
@@ -360,17 +325,17 @@ final class AppAttestLifecycleTests: XCTestCase {
 
         let tasks = (0 ..< 2).map { _ in Task { try await provider.evidence(for: challenge) } }
         await service.waitUntilAssertionCount(2)
-        for ordinal in 1 ... 4 { await service.releaseAssertion(ordinal) }
+        for ordinal in 1 ... 2 { await service.releaseAssertion(ordinal) }
 
         for evidence in try await tasks.asyncValues() {
             XCTAssertEqual(evidence.evidence["key_id"], .string("generated-key-1"))
         }
         let counts = await service.counts()
         XCTAssertEqual(counts.generateKey, 1)
-        XCTAssertEqual(counts.assertion, 4)
+        XCTAssertEqual(counts.assertion, 2)
     }
 
-    func testCancellationAndResetStopTheAssertionRetry() async throws {
+    func testCancellationAndResetDuringAssertionPreventReplacement() async throws {
         for resets in [false, true] {
             let service = SuspendedInvalidAssertionService(failure: .failure)
             let original = LatchwayAppAttestProvider.State(keyID: "accepted", acceptedByLatchway: true)

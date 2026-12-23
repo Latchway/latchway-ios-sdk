@@ -113,8 +113,8 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
             // later attempt to attest that still-unaccepted key reports
             // `invalidInput`; rotate it once instead of permanently stranding
             // the installation. DeviceCheck may also report something other than
-            // `invalidKey` for an accepted key it can no longer use, so that key
-            // is replaced once its assertion has failed twice.
+            // `invalidKey` for an accepted key it can no longer use, so the same
+            // classification applies to its assertions.
             let recovered = try await recoverState(
                 invalidState: current,
                 expectedEpoch: operationEpoch
@@ -269,10 +269,9 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
         if state.acceptedByLatchway {
             let assertion: Data
             do {
-                assertion = try await generateAssertion(
+                assertion = try await service.generateAssertion(
                     keyID: state.keyID,
-                    clientDataHash: clientDataHash,
-                    expectedEpoch: expectedEpoch
+                    clientDataHash: clientDataHash
                 )
             } catch let error as AppAttestOperationError {
                 lastOperation = error.assertionDiagnostic
@@ -312,22 +311,6 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
             "attestation_object": .string(Self.base64URL(attestation)),
             "client_data_hash": .string(Self.base64URL(clientDataHash)),
         ])
-    }
-
-    /// Retries an ambiguous failure once, so a passing DeviceCheck fault does not
-    /// cost a working key.
-    private func generateAssertion(
-        keyID: String,
-        clientDataHash: Data,
-        expectedEpoch: UInt64
-    ) async throws -> Data {
-        do {
-            return try await service.generateAssertion(keyID: keyID, clientDataHash: clientDataHash)
-        } catch let error as AppAttestOperationError where error.isAmbiguousAssertionFailure {
-            try Task.checkCancellation()
-            try requireCurrentEpoch(expectedEpoch)
-            return try await service.generateAssertion(keyID: keyID, clientDataHash: clientDataHash)
-        }
     }
 
     private func loadState(expectedEpoch: UInt64) async throws -> State? {
@@ -511,11 +494,6 @@ enum AppAttestOperationError: Error, Equatable {
     case invalidInput
     case serverUnavailable
     case failure
-
-    /// Neither says whether the key is dead or DeviceCheck had a passing fault.
-    fileprivate var isAmbiguousAssertionFailure: Bool {
-        self == .invalidInput || self == .failure
-    }
 
     fileprivate var requiresKeyReplacement: Bool {
         switch self {

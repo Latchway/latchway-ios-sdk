@@ -45,9 +45,9 @@ that separate case. Apple's `serverUnavailable` does not cause rotation.
 
 DeviceCheck may report something other than `invalidKey` for a key it can no
 longer use. When an assertion fails with `invalidInput` or an unclassified error
-such as `unknownSystemFailure`, the provider retries it once with the same key,
-then replaces the key within the same one-rotation limit. The previous key stays
-in Keychain until its replacement has been generated.
+such as `unknownSystemFailure`, the provider replaces the key within the same
+one-rotation limit. The previous key stays in Keychain until its replacement has
+been generated.
 
 ## Verification checklist
 

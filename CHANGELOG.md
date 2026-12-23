@@ -9,7 +9,7 @@ Versioning once package publication begins.
 
 ### Fixed
 
-- Replace an accepted App Attest key when the same assertion fails twice with
+- Replace an accepted App Attest key when its assertion fails with
   `invalidInput` or an unclassified DeviceCheck error, and an unaccepted key when
   its attestation fails with an unclassified error. Previously such a failure
   could leave the installation permanently unable to establish a session.
