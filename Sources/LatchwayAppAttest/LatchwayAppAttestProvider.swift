@@ -104,7 +104,7 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
                 expectedEpoch: operationEpoch
             )
         } catch let error as AppAttestOperationError where
-            error == .invalidKey || (error == .invalidInput && !current.acceptedByLatchway)
+            error.requiresKeyReplacement
         {
             // Apple permits retrying `serverUnavailable` with the same key, but
             // directs clients to discard a key after any other attestation
@@ -112,8 +112,9 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
             // locally and then rejected or lost before Latchway accepts it. A
             // later attempt to attest that still-unaccepted key reports
             // `invalidInput`; rotate it once instead of permanently stranding
-            // the installation. Never apply this classification to assertions
-            // from an accepted key.
+            // the installation. DeviceCheck may also report something other than
+            // `invalidKey` for an accepted key it can no longer use, so that key
+            // is replaced once its assertion has failed twice.
             let recovered = try await recoverState(
                 invalidState: current,
                 expectedEpoch: operationEpoch
@@ -268,9 +269,10 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
         if state.acceptedByLatchway {
             let assertion: Data
             do {
-                assertion = try await service.generateAssertion(
+                assertion = try await generateAssertion(
                     keyID: state.keyID,
-                    clientDataHash: clientDataHash
+                    clientDataHash: clientDataHash,
+                    expectedEpoch: expectedEpoch
                 )
             } catch let error as AppAttestOperationError {
                 lastOperation = error.assertionDiagnostic
@@ -312,6 +314,22 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
         ])
     }
 
+    /// Retries an ambiguous failure once, so a passing DeviceCheck fault does not
+    /// cost a working key.
+    private func generateAssertion(
+        keyID: String,
+        clientDataHash: Data,
+        expectedEpoch: UInt64
+    ) async throws -> Data {
+        do {
+            return try await service.generateAssertion(keyID: keyID, clientDataHash: clientDataHash)
+        } catch let error as AppAttestOperationError where error.isAmbiguousAssertionFailure {
+            try Task.checkCancellation()
+            try requireCurrentEpoch(expectedEpoch)
+            return try await service.generateAssertion(keyID: keyID, clientDataHash: clientDataHash)
+        }
+    }
+
     private func loadState(expectedEpoch: UInt64) async throws -> State? {
         try requireCurrentEpoch(expectedEpoch)
         if let state { return state }
@@ -336,7 +354,7 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
         try requireCurrentEpoch(expectedEpoch)
         guard !Task.isCancelled else { throw LatchwayError.cancelled }
         // An acceptance marker for the invalid key must finish before its
-        // replacement clears storage, otherwise the old marker could land
+        // replacement is saved, otherwise the old marker could land
         // after the new key. The completion path below also refuses to cache
         // the old state once a creation transition is active.
         if let pendingAcceptance = acceptanceTask,
@@ -359,17 +377,15 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
         if let state, state.keyID != invalidState.keyID {
             return state
         }
-        // Reserve the shared transition before the first awaited storage
-        // operation. Other stale invalid-key observations will join it instead
-        // of clearing a newly persisted replacement key.
+        // Reserve the shared transition before the first awaited operation, so
+        // other stale observations join it instead of creating a second key. The
+        // persisted key is only overwritten once its replacement exists: if key
+        // generation fails too, the fault may not have been the key's.
         state = nil
-        return try await createState(expectedEpoch: expectedEpoch, clearPersistedState: true)
+        return try await createState(expectedEpoch: expectedEpoch)
     }
 
-    private func createState(
-        expectedEpoch: UInt64,
-        clearPersistedState: Bool = false
-    ) async throws -> State {
+    private func createState(expectedEpoch: UInt64) async throws -> State {
         try requireCurrentEpoch(expectedEpoch)
         guard !Task.isCancelled else { throw LatchwayError.cancelled }
         // Another waiter can populate state after this caller's load returned
@@ -390,12 +406,6 @@ public actor LatchwayAppAttestProvider: LatchwayAttestationProvider {
             let service = self.service
             let stateStore = self.stateStore
             task = Task.detached(priority: Task.currentPriority) {
-                if clearPersistedState {
-                    do { try await stateStore.clear() }
-                    catch is CancellationError { throw LatchwayError.cancelled }
-                    catch { throw LatchwayError.keyStorageFailure }
-                    guard !Task.isCancelled else { throw LatchwayError.cancelled }
-                }
                 let keyID: String
                 do { keyID = try await service.generateKey() }
                 catch is CancellationError { throw LatchwayError.cancelled }
@@ -501,6 +511,18 @@ enum AppAttestOperationError: Error, Equatable {
     case invalidInput
     case serverUnavailable
     case failure
+
+    /// Neither says whether the key is dead or DeviceCheck had a passing fault.
+    fileprivate var isAmbiguousAssertionFailure: Bool {
+        self == .invalidInput || self == .failure
+    }
+
+    fileprivate var requiresKeyReplacement: Bool {
+        switch self {
+        case .invalidKey, .invalidInput, .failure: true
+        case .unsupported, .serverUnavailable: false
+        }
+    }
 
     fileprivate var keyCreationDiagnostic: String {
         switch self {

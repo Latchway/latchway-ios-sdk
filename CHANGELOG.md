@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format follows Keep a Changelog, and releases will follow Semantic
 Versioning once package publication begins.
 
+## [Unreleased]
+
+### Fixed
+
+- Replace an accepted App Attest key when the same assertion fails twice with
+  `invalidInput` or an unclassified DeviceCheck error, and an unaccepted key when
+  its attestation fails with an unclassified error. Previously such a failure
+  could leave the installation permanently unable to establish a session.
+  `serverUnavailable` still keeps the key.
+- Keep the previous App Attest key until its replacement has been generated.
+
 ## [2.0.1] — 2026-09-10
 
 ### Fixed

@@ -41,7 +41,13 @@ A gateway policy rejection does not itself rotate an accepted key. Fix the
 gateway's environment/distribution policy or build signing rather than clearing
 Keychain or repeatedly reinstalling. A produced but never accepted attestation
 may later receive Apple's `invalidInput`; existing bounded recovery handles
-that separate case. Transient Apple availability errors do not cause rotation.
+that separate case. Apple's `serverUnavailable` does not cause rotation.
+
+DeviceCheck may report something other than `invalidKey` for a key it can no
+longer use. When an assertion fails with `invalidInput` or an unclassified error
+such as `unknownSystemFailure`, the provider retries it once with the same key,
+then replaces the key within the same one-rotation limit. The previous key stays
+in Keychain until its replacement has been generated.
 
 ## Verification checklist
 
