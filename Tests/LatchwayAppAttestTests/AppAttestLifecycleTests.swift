@@ -214,6 +214,46 @@ final class AppAttestLifecycleTests: XCTestCase {
         XCTAssertEqual(counts.assertion, 2)
     }
 
+    func testAmbiguousFailureReplacesKeyOnce() async throws {
+        let cases: [(AppAttestOperationError, accepted: Bool)] = [
+            (.failure, true), (.failure, false), (.invalidInput, true),
+        ]
+        for (failure, accepted) in cases {
+            let service = FakeService(
+                attestationFailures: accepted ? [] : [failure],
+                assertionFailures: accepted ? [failure] : []
+            )
+            let store = MemoryStateStore(initial: .init(keyID: "dead", acceptedByLatchway: accepted))
+            let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
+
+            let registration = try await provider.evidence(for: fixtureChallenge())
+            XCTAssertEqual(registration.evidence["key_id"], .string("generated-key-1"))
+            XCTAssertNotNil(registration.evidence["attestation_object"])
+            await provider.didAccept(registration)
+
+            let assertion = try await provider.evidence(for: fixtureChallenge())
+            XCTAssertEqual(assertion.evidence["key_id"], .string("generated-key-1"))
+            XCTAssertNotNil(assertion.evidence["assertion_object"])
+            let counts = await service.counts()
+            XCTAssertEqual(counts.generateKey, 1)
+        }
+    }
+
+    func testRepeatedUnclassifiedFailureStopsAfterOneRotation() async {
+        let service = FakeService(attestationFailures: [.failure], assertionFailures: [.failure])
+        let store = MemoryStateStore(initial: .init(keyID: "dead", acceptedByLatchway: true))
+        let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
+
+        await assertStableError(.attestationUnavailable) {
+            _ = try await provider.evidence(for: self.fixtureChallenge())
+        }
+
+        let counts = await service.counts()
+        XCTAssertEqual(counts.generateKey, 1)
+        XCTAssertEqual(counts.attestation, 1)
+        XCTAssertEqual(counts.assertion, 1)
+    }
+
     func testServerRejectedAttestationRotatesOnNextInvalidInput() async throws {
         let service = FakeService()
         let store = MemoryStateStore()
@@ -242,29 +282,6 @@ final class AppAttestLifecycleTests: XCTestCase {
         XCTAssertEqual(counts.assertion, 0)
         let status = await reloadedProvider.status()
         XCTAssertEqual(status.lastOperation, "attestation")
-    }
-
-    func testAcceptedAssertionInvalidInputDoesNotRotateKey() async throws {
-        let service = FakeService(assertionFailures: [.invalidInput])
-        let original = LatchwayAppAttestProvider.State(
-            keyID: "accepted",
-            acceptedByLatchway: true
-        )
-        let store = MemoryStateStore(initial: original)
-        let provider = LatchwayAppAttestProvider(service: service, stateStore: store)
-
-        await assertStableError(.attestationUnavailable) {
-            _ = try await provider.evidence(for: self.fixtureChallenge())
-        }
-
-        let persisted = try await store.load()
-        XCTAssertEqual(persisted, original)
-        let counts = await service.counts()
-        XCTAssertEqual(counts.generateKey, 0)
-        XCTAssertEqual(counts.attestation, 0)
-        XCTAssertEqual(counts.assertion, 1)
-        let status = await provider.status()
-        XCTAssertEqual(status.lastOperation, "assertion_invalid_input")
     }
 
     func testRepeatedUnacceptedInvalidInputStopsAfterOneRotation() async {
@@ -648,12 +665,12 @@ final class AppAttestLifecycleTests: XCTestCase {
             ),
             (
                 LatchwayAppAttestProvider(
-                    service: FakeService(assertionFailures: [.failure]),
+                    service: FakeService(assertionFailures: [.serverUnavailable]),
                     stateStore: MemoryStateStore(
                         initial: .init(keyID: "accepted", acceptedByLatchway: true)
                     )
                 ),
-                "assertion_failed"
+                "assertion_server_unavailable"
             ),
         ]
 
