@@ -6,7 +6,6 @@ on:
       version:
         description: Version without the v prefix
         required: true
-        default: 2.0.2
         type: string
 
 permissions:

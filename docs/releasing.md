@@ -8,8 +8,12 @@ the tag directly, so no registry upload is needed.
 
 CocoaPods trunk has been read-only since 2 December 2026 and rejects every new
 version with HTTP 403. The workflow no longer publishes there. Keep the podspec
-valid: CocoaPods apps install new versions from the Git tag. The CocoaPods trunk
-steps and credentials described below no longer apply.
+valid: CocoaPods apps install new versions from the Git tag.
+
+## Historical process (no longer in use)
+
+The rest of this page describes earlier release workflows, kept for reference. Their
+inputs, environments and CocoaPods steps do not match the current workflow.
 
 Stable releases use an annotated `vMAJOR.MINOR.PATCH` tag created, or verified,
 only by the evidence-gated `.github/workflows/release.yml` promotion. Operators
@@ -18,7 +22,7 @@ podspec version, changelog section, and checked-out commit must agree.
 `contract.lock` must identify a published core contract with an exact commit
 and deterministic bundle digest.
 
-## Single-maintainer v1 publication profile
+### Single-maintainer v1 publication profile
 
 `single-maintainer-release.yml` is the explicit lower-assurance launch path for
 `1.0.0`. It accepts only the exact `main` commit, the released core lock, the
@@ -100,7 +104,7 @@ final publisher still requires an unchanged release ETag, exact asset and tag
 closure, `immutable: true`, and successful release and per-asset attestation
 verification before it reports success.
 
-## Strict full publication profile
+### Strict full publication profile
 
 Three protected GitHub environments keep release authority disjoint. Each must
 require an authorized reviewer, enable **Prevent self-review**, disable
