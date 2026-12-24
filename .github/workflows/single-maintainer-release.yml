@@ -22,7 +22,7 @@ env:
 
 jobs:
   publish:
-    name: Package, publish CocoaPods, and create the GitHub release
+    name: Tag, package, and create the GitHub release
     if: github.repository == 'Latchway/latchway-ios-sdk' && github.ref == 'refs/heads/main'
     runs-on: macos-26
     timeout-minutes: 45
@@ -57,28 +57,6 @@ jobs:
             "$RELEASE_TAG" | gzip -9 > "$archive"
           (cd "$RUNNER_TEMP/release" && shasum -a 256 "latchway-ios-sdk-$RELEASE_VERSION.tar.gz") > "$archive.sha256"
           pod ipc spec Latchway.podspec > "$RUNNER_TEMP/release/Latchway.podspec.json"
-
-      - name: Publish Latchway to CocoaPods
-        env:
-          COCOAPODS_TRUNK_TOKEN: ${{ secrets.COCOAPODS_TRUNK_TOKEN }}
-        run: |
-          set -euo pipefail
-          set +x
-          umask 077
-          auth_config="$RUNNER_TEMP/cocoapods-trunk-auth"
-          response="$RUNNER_TEMP/cocoapods-trunk-response.json"
-          printf 'header = "Authorization: Token %s"\n' "$COCOAPODS_TRUNK_TOKEN" > "$auth_config"
-          unset COCOAPODS_TRUNK_TOKEN
-          trap 'rm -f -- "$auth_config"' EXIT HUP INT TERM
-          curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
-            --config "$auth_config" --connect-timeout 15 --max-time 120 \
-            --silent --show-error --fail --request POST \
-            --header 'Content-Type: application/json; charset=utf-8' \
-            --header 'Accept: application/json; charset=utf-8' \
-            --header 'User-Agent: CocoaPods/1.16.2' \
-            --data-binary "@$RUNNER_TEMP/release/Latchway.podspec.json" \
-            --output "$response" \
-            'https://trunk.cocoapods.org/api/v1/pods?allow_warnings=true'
 
       - name: Create the GitHub release
         env:

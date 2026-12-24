@@ -1,5 +1,16 @@
 # Releasing the iOS SDK
 
+## Current process
+
+Run **Publish iOS SDK** (`single-maintainer-release.yml`) on `main` with the version
+to publish. It creates the annotated tag and then the GitHub release. SwiftPM reads
+the tag directly, so no registry upload is needed.
+
+CocoaPods trunk has been read-only since 2 December 2026 and rejects every new
+version with HTTP 403. The workflow no longer publishes there. Keep the podspec
+valid: CocoaPods apps install new versions from the Git tag. The CocoaPods trunk
+steps and credentials described below no longer apply.
+
 Stable releases use an annotated `vMAJOR.MINOR.PATCH` tag created, or verified,
 only by the evidence-gated `.github/workflows/release.yml` promotion. Operators
 must not create or push the tag manually. The tag, `LatchwayVersion.sdk`,
