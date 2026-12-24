@@ -16,8 +16,8 @@ requires a network connection.
   gateway version **1.0.2** or newer. Server 1.0.1 is insufficient.
 
 Version **1.1.0** introduced this expanded adapter. For current shared-account
-integration and error diagnostics, use Swift Package `2.0.2` or CocoaPods
-`Latchway/FoundationModels`, version `2.0.2`.
+integration and error diagnostics, use Swift Package `2.0.2`, or the
+`Latchway/FoundationModels` subspec from Git tag `v2.0.2`.
 
 ## Start a session
 

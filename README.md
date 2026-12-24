@@ -121,7 +121,14 @@ CocoaPods compiles them into module `Latchway`;
 SwiftPM keeps separate modules. The Foundation Models executor requires OS 27
 and its matching Xcode toolchain.
 
-Use SwiftPM version 2.0.2 or CocoaPods `pod 'Latchway/AppAttest', '2.0.2'`.
+Use SwiftPM version 2.0.2. CocoaPods trunk stopped accepting new versions on
+2 December 2026, so its CDN ends at 2.0.1. CocoaPods apps install later versions
+from the Git tag:
+
+```ruby
+pod 'Latchway/AppAttest', :git => 'https://github.com/Latchway/latchway-ios-sdk.git', :tag => 'v2.0.2'
+```
+
 Pair embedded integrations with the React Native release that pins iOS SDK 2.0.2. Keep one native implementation in
 an embedded RN app; adding an independent SPM copy beside the RN pod creates
 separate registries and is not supported shared-session setup.
