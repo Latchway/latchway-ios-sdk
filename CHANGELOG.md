@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format follows Keep a Changelog, and releases will follow Semantic
 Versioning once package publication begins.
 
-## [Unreleased]
+## [2.0.2] — 2026-12-24
 
 ### Fixed
 
