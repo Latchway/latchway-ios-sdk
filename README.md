@@ -1,6 +1,6 @@
 # Latchway iOS SDK
 
-SDK **2.0.1** uses the fresh supplied-identity shared-account API. Configure
+SDK **2.0.2** uses the fresh supplied-identity shared-account API. Configure
 from either native or React Native first, provide your application's ID token,
 and reuse the same native account/session. No Firebase dependency or native auth
 bootstrap is required. App-level `try await app.signOut()` keeps the published
@@ -13,7 +13,7 @@ Keychain validation and delegated-only extension restrictions remain.
 
 Requires server 1.1.1+ with `supplied_identity_v1` and shared-native policy;
 App Attest `any` acceptance requires server 1.1.3. See
-[latest patch notes](docs/release/v2.0.1.md), [2.0 upgrade notes](docs/release/v2.0.0.md), and
+[latest patch notes](docs/release/v2.0.2.md), [2.0 upgrade notes](docs/release/v2.0.0.md), and
 [identity setup](Documentation/SuppliedIdentity.md).
 
 The SDK lets an iOS application call a self-hosted AI gateway without embedding
@@ -121,8 +121,8 @@ CocoaPods compiles them into module `Latchway`;
 SwiftPM keeps separate modules. The Foundation Models executor requires OS 27
 and its matching Xcode toolchain.
 
-Use SwiftPM version 2.0.1 or CocoaPods `pod 'Latchway/AppAttest', '2.0.1'`.
-Pair embedded integrations with React Native 2.0.1. Keep one native implementation in
+Use SwiftPM version 2.0.2 or CocoaPods `pod 'Latchway/AppAttest', '2.0.2'`.
+Pair embedded integrations with the React Native release that pins iOS SDK 2.0.2. Keep one native implementation in
 an embedded RN app; adding an independent SPM copy beside the RN pod creates
 separate registries and is not supported shared-session setup.
 
